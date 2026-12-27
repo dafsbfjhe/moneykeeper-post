@@ -19,12 +19,12 @@
 <div class="pub">
 <p>2026-12-27 글입니다. 아래 글을 읽어 보고 순서대로 누르세요.</p>
 <button type="button" data-copy="t">1. 제목 복사</button>
-<button type="button" data-copy="h">2. 본문 HTML 복사</button>
+<button type="button" data-rich="1">2. 본문 복사</button>
 <a class="go" href="https://www.tistory.com/" target="_blank" rel="noopener">3. 티스토리 글쓰기 열기</a>
-<p>글쓰기 화면에서 HTML 모드로 바꾼 뒤 본문을 붙여넣으세요.</p>
-<details><summary>HTML 모드가 보이지 않을 때</summary>
-<button type="button" data-rich="1">본문을 서식째 복사</button>
-기본 모드에 그대로 붙여넣습니다. 상자와 색 같은 디자인은 빠질 수 있습니다.</details>
+<p>글쓰기 화면의 본문 칸을 길게 눌러 붙여넣으세요. 글자 크기와 색, 이미지가 함께 들어갑니다.</p>
+<details><summary>HTML 모드를 쓸 수 있을 때</summary>
+<button type="button" data-copy="h">본문 HTML 복사</button>
+컴퓨터의 티스토리 글쓰기에서 HTML 모드로 바꾸고 붙여넣으면 디자인이 그대로 나옵니다.</details>
 <textarea id="t" readonly tabindex="-1" aria-hidden="true">기준금리 3.25%, 이미 받은 내 대출이자는 언제 오를까요?</textarea>
 <textarea id="h" readonly tabindex="-1" aria-hidden="true">&lt;style&gt;.article {
   box-sizing: border-box;
@@ -303,17 +303,35 @@ document.querySelectorAll("[data-copy]").forEach(b => b.onclick = async () => {
   try { await navigator.clipboard.writeText(box.value); } catch { ok = old(box); }
   say(b, ok);
 });
+const KEEP = ["font-size", "font-weight", "line-height", "color", "background-color", "margin", "padding",
+  "border-top", "border-right", "border-bottom", "border-left", "border-radius"];
+const styled = src => {  // 붙여넣는 곳에는 <style>이 없으므로 보이는 모양을 태그마다 적어 넣는다
+  const out = src.cloneNode(true), from = [src, ...src.querySelectorAll("*")], to = [out, ...out.querySelectorAll("*")];
+  from.forEach((el, i) => {
+    const c = getComputedStyle(el);
+    to[i].removeAttribute("class");
+    to[i].style.cssText = el.tagName === "IMG" ? "display:block;max-width:100%;height:auto;border-radius:" + c.borderRadius
+      : KEEP.map(k => [k, c.getPropertyValue(k)]).filter(([, v]) => v && !/^(0px$|0px none|rgba[(]0, 0, 0, 0[)])/.test(v)).map(x => x.join(":")).join(";");
+  });
+  out.style.padding = "0";
+  return out;
+};
 document.querySelector("[data-rich]").onclick = async e => {
-  const b = e.currentTarget, art = document.querySelector(".article");
+  const b = e.currentTarget, art = styled(document.querySelector(".article"));
+  art.style.position = "absolute"; art.style.left = "-9999px";
+  document.body.append(art);
+  const text = art.innerText;
+  art.remove(); art.style.position = art.style.left = "";
   let ok = true;
   try {
     await navigator.clipboard.write([new ClipboardItem({
       "text/html": new Blob([art.outerHTML], { type: "text/html" }),
-      "text/plain": new Blob([art.innerText], { type: "text/plain" }) })]);
+      "text/plain": new Blob([text], { type: "text/plain" }) })]);
   } catch {
+    document.body.append(art);
     const r = document.createRange(), s = getSelection();
     r.selectNodeContents(art); s.removeAllRanges(); s.addRange(r);
-    ok = document.execCommand("copy"); s.removeAllRanges();
+    ok = document.execCommand("copy"); s.removeAllRanges(); art.remove();
   }
   say(b, ok);
 };
